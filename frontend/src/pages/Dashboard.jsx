@@ -68,17 +68,21 @@ const Dashboard = () => {
       </header>
 
       <div className="stats-grid">
-        <div className="stat-card glass">
+        <div className="stat-card blue">
           <span className="stat-label">Total Projects</span>
           <span className="stat-value">{sites.length}</span>
         </div>
-        <div className="stat-card glass">
-          <span className="stat-label">In Progress</span>
-          <span className="stat-value">{sites.filter(s => s.status === 'processing').length}</span>
+        <div className="stat-card green">
+          <span className="stat-label">Completed</span>
+          <span className="stat-value">{sites.filter(s => s.status === 'completed').length}</span>
         </div>
-        <div className="stat-card glass">
-          <span className="stat-label">Pending Clarification</span>
-          <span className="stat-value">{sites.filter(s => s.status === 'needs_clarification').length}</span>
+        <div className="stat-card orange">
+          <span className="stat-label">In Progress</span>
+          <span className="stat-value">{sites.filter(s => s.status === 'processing' || s.status === 'needs_clarification').length}</span>
+        </div>
+        <div className="stat-card red">
+          <span className="stat-label">System Errors</span>
+          <span className="stat-value">{sites.filter(s => s.status === 'failed').length}</span>
         </div>
       </div>
 
@@ -146,7 +150,7 @@ const Dashboard = () => {
                 <select 
                   value={newSite.land_usage_code} 
                   onChange={e => setNewSite(prev => ({...prev, land_usage_code: e.target.value}))}
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', padding: '0.8rem', borderRadius: '8px', color: 'white' }}
+                  className="form-input"
                 >
                   <option value="">Select Type...</option>
                   <option value="RESIDENTIAL">Residential</option>
@@ -157,7 +161,7 @@ const Dashboard = () => {
               </div>
               <div className="form-group">
                 <label>Description</label>
-                <textarea value={newSite.description} onChange={e => setNewSite(prev => ({...prev, description: e.target.value}))} placeholder="Project details..." />
+                <textarea className="form-input" value={newSite.description} onChange={e => setNewSite(prev => ({...prev, description: e.target.value}))} placeholder="Project details..." />
               </div>
               <div className="modal-actions">
                 <button type="button" className="btn-ghost" onClick={() => setIsModalOpen(false)}>Cancel</button>

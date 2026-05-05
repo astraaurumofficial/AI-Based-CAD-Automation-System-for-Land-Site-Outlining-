@@ -22,17 +22,34 @@ async def validate_geometry(
     for region in unclear:
         clarifications.append(f"AI Observation: {region.get('description')} -> {region.get('suggested_question')}")
 
-    # Check for basic jewelry constraints
-    chain_pts = geometry.get("chain_path", [])
-    if not chain_pts or len(chain_pts) < 2:
-        clarifications.append("The chain path is missing. Please provide a clear line for the necklace chain.")
+    # 2. Check for basic land site constraints
+    boundary_data = geometry.get("boundary") or geometry.get("site_boundary", [])
+    if isinstance(boundary_data, dict) and "points" in boundary_data:
+        boundary_pts = boundary_data["points"]
+    else:
+        boundary_pts = boundary_data
         
-    thickness = geometry.get("chain_thickness_mm", 0)
-    if thickness > 0 and thickness < 1.0:
+    if not boundary_pts or len(boundary_pts) < 3:
+        clarifications.append("The site boundary is missing or incomplete. Please clarify the property lines.")
+        
+    pipelines = geometry.get("pipelines", [])
+    for pipe in pipelines:
+        pipe_type = pipe.get("type_code") or pipe.get("type", "UNKNOWN")
+        coords = pipe.get("coordinates") or pipe.get("points", [])
+        if len(coords) < 2:
+            violations.append({
+                "type": "geometry_error",
+                "message": f"Pipeline of type {pipe_type} has insufficient coordinate points.",
+                "severity": "medium"
+            })
+            clarifications.append(f"The pipeline of type {pipe_type} is unclear. Please describe its path or re-upload a clearer sketch.")
+            
+    # Dummy check for pipeline intersection or proximity (basic rule engine)
+    if len(pipelines) > 1:
         violations.append({
-            "type": "manufacturing_constraint",
-            "message": "Chain thickness is less than 1.0mm. It might be too fragile to cast or print.",
+            "type": "spacing_error",
+            "message": "Multiple pipelines detected. Ensure required 2.5m separation between utilities.",
             "severity": "high"
         })
-
+        
     return violations, clarifications

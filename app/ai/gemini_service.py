@@ -9,19 +9,41 @@ genai.configure(api_key=settings.GEMINI_API_KEY)
 
 JSON_SCHEMA = """
 {
-  "chain_path": [
+  "boundary": [
     {"x": float, "y": float}
   ],
-  "chain_thickness_mm": float,
-  "gems": [
+  "interior_lines": [
     {
-      "center": {"x": float, "y": float},
-      "radius_mm": float,
-      "type": str
+      "label": str,
+      "coordinates": [
+        {"x": float, "y": float}
+      ]
     }
   ],
-  "pendant_boundary": [
-    {"x": float, "y": float}
+  "pipelines": [
+    {
+      "type_code": "WATER" | "GAS" | "SEWER" | "POWER" | "TELECOM",
+      "coordinates": [
+        {"x": float, "y": float}
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "name": str,
+      "coordinates": [
+        {"x": float, "y": float}
+      ]
+    }
+  ],
+  "special_areas": [
+    {
+      "label": str,
+      "coordinates": [
+        {"x": float, "y": float}
+      ],
+      "area_sqm": float
+    }
   ],
   "unclear_regions": [
     {"description": str, "suggested_question": str}
@@ -30,18 +52,24 @@ JSON_SCHEMA = """
 """
 
 PROMPT = f"""
-You are an expert Jewelry Designer and CAD extraction AI.
-Your job is to analyze the provided sketch of a piece of jewelry (like a necklace) and extract the geometry accurately.
-Extract the chain path coordinates, the chain thickness (in mm), the locations and sizes of any gems, and the outer boundary of any pendant.
+You are a High-Precision Land Survey Digitization AI. Your goal is to convert a survey map into an accurate CAD geometry.
 
-If any part of the sketch is ambiguous, make a REASONABLE ASSUMPTION (e.g. assume a standard chain thickness like 2.0mm, assume round gems). 
-Your goal is to produce a working 3D CAD model even with partial information.
+### GEOMETRIC TRUTH (CRITICAL):
+1. **Prioritize Dimensions**: Look for numerical values written next to lines (e.g., "163.8", "97.4", "38.6"). These are lengths in meters.
+2. **Interior Detail**: Capture ALL sub-division lines, triangulation lines, and internal markings. These should be put in 'interior_lines'.
+3. **Source of Truth**: The numbers written on the map are more accurate than the visual proportions. Use them to construct the polygon.
 
-Please return ONLY a valid JSON object matching the following schema. Do not include any markdown formatting or code blocks, just the raw JSON.
+### FEATURE EXTRACTION:
+1. **Property Boundary**: Extract the main survey plot boundary.
+2. **Interior Lines**: Capture lines that divide plots (e.g., lines between 2A and 2B) and diagonal measurement lines.
+3. **Special Areas**: Identify shaded, hatched, or labeled regions such as "Tower Area" or "Corridor Area".
+
+### OUTPUT REQUIREMENTS:
+- Return ONLY a valid JSON object matching the schema below.
+- Infer (0,0) at the bottom-left corner.
+- Ensure all main loops are closed.
+
 {JSON_SCHEMA}
-
-Infer relative coordinates in millimeters. If no dimensions are provided, assume realistic jewelry proportions (e.g., a necklace might be 150mm across).
-
 """
 
 def extract_geometry_from_sketch(file_path: str, clarification_answers: dict = None) -> dict:
@@ -93,13 +121,13 @@ async def get_chat_response(message: str, context: dict, history: list) -> str:
     
     # Construct a persona prompt
     persona = f"""
-    You are the 'Jewelry CAD AI Assistant', an expert in jewelry design, gemology, and 3D modeling.
-    You are helping a user with their jewelry project: '{context.get('site_name')}'.
+    You are the 'Civil CAD AI Assistant', an expert in civil engineering, land surveying, and 3D modeling.
+    You are helping a user with their land site project: '{context.get('site_name')}'.
     
     Current Design Context:
     - Status: {context.get('status')}
     - Issues: {json.dumps(context.get('violations', []))}
-    - Geometry Summary: {len(geometry.get('gems', []))} gems, {len(geometry.get('chain_path', []))} chain points.
+    - Geometry Summary: {boundary_count} boundary points, {pipeline_count} pipelines.
     
     Instructions:
     1. Answer questions concisely and professionally.

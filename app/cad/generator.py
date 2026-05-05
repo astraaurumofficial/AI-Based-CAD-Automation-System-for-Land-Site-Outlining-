@@ -80,63 +80,115 @@ def generate_cad(site_id: str, geometry: dict, site_info: dict, violations: list
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
     
-    # 1. Setup CAD Layers
+    # 1. Setup CAD Layers & Styles
     doc.layers.add("BOUNDARY", color=7)
+    doc.layers.add("SPECIAL_AREAS", color=4)
+    doc.layers.add("INTERIOR_LINES", color=8)
+    
+    # Define DASHED linetype if not present
+    if "DASHED" not in doc.linetypes:
+        doc.linetypes.new("DASHED", dxfattribs={"description": "Dashed ---", "pattern": [2.0, 1.0, -1.0]})
     
     # 2. Draw Geometry in CAD
-    if "chain_path" in geometry:
-        chain_pts = [(pt["x"], pt["y"]) for pt in geometry["chain_path"]]
-        if chain_pts:
-            msp.add_lwpolyline(chain_pts, dxfattribs={"layer": "CHAIN"})
-            
-    if "pendant_boundary" in geometry:
-        p_pts = [(pt["x"], pt["y"]) for pt in geometry["pendant_boundary"]]
-        if p_pts:
-            msp.add_lwpolyline(p_pts + [p_pts[0]], dxfattribs={"layer": "PENDANT", "color": 2})
+    boundary_data = geometry.get("boundary") or geometry.get("site_boundary", [])
+    b_pts_raw = boundary_data.get("points", []) if isinstance(boundary_data, dict) else boundary_data
+    b_pts_cad = []
+    if b_pts_raw:
+        b_pts_cad = [(pt["x"], pt["y"]) for pt in b_pts_raw]
+        msp.add_lwpolyline(b_pts_cad, close=True, dxfattribs={"layer": "BOUNDARY"})
 
-    if "gems" in geometry:
-        for i, gem in enumerate(geometry["gems"]):
-            center = gem.get("center", {"x": 0, "y": 0})
-            radius = gem.get("radius_mm", 3.0)
-            msp.add_circle((center["x"], center["y"]), radius, dxfattribs={"layer": "GEMS", "color": 3})
-    
+    pipelines = geometry.get("pipelines", [])
+    for idx, pipe in enumerate(pipelines):
+        pipe_type = pipe.get("type_code") or pipe.get("type", "UNKNOWN")
+        coords_raw = pipe.get("coordinates") or pipe.get("points", [])
+        if len(coords_raw) >= 2:
+            p_pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+            msp.add_lwpolyline(p_pts, dxfattribs={"layer": "PIPELINES"})
+                
+    buildings = geometry.get("buildings", [])
+    for idx, bldg in enumerate(buildings):
+        coords_raw = bldg.get("coordinates") or bldg.get("points", [])
+        if len(coords_raw) >= 3:
+            bldg_pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+            msp.add_lwpolyline(bldg_pts, close=True, dxfattribs={"layer": "BUILDINGS"})
+
+    special_areas = geometry.get("special_areas", [])
+    for idx, area in enumerate(special_areas):
+        label = area.get("label", "AREA")
+        coords_raw = area.get("coordinates") or area.get("points", [])
+        if len(coords_raw) >= 3:
+            pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+            # Use color 4 (cyan) for special areas
+            msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": "SPECIAL_AREAS", "color": 4})
+            # Add text label in the middle (approximate)
+            center_x = sum(p[0] for p in pts) / len(pts)
+            center_y = sum(p[1] for p in pts) / len(pts)
+            msp.add_text(label, dxfattribs={"layer": "SPECIAL_AREAS", "height": 2.5, "insert": (center_x, center_y)})
+
+    interior_lines = geometry.get("interior_lines", [])
+    for idx, line in enumerate(interior_lines):
+        coords_raw = line.get("coordinates") or line.get("points", [])
+        if len(coords_raw) >= 2:
+            pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+            # Use color 8 (grey) for interior/triangulation lines
+            msp.add_lwpolyline(pts, dxfattribs={"layer": "INTERIOR_LINES", "color": 8, "linetype": "DASHED"})
+
     os.makedirs(settings.OUTPUT_DIR, exist_ok=True)
     dxf_path = os.path.join(settings.OUTPUT_DIR, f"{site_id}.dxf")
     pdf_path = os.path.join(settings.OUTPUT_DIR, f"{site_id}.pdf")
     img_path = os.path.join(settings.OUTPUT_DIR, f"{site_id}_preview.png")
     
-    doc.saveas(dxf_path)
-    # Convert DXF -> DWG (uses ODA File Converter if available)
-    dwg_path = _convert_dxf_to_dwg(dxf_path)
-    
+
     # 3. Create Visualization Image for PDF
     try:
         fig, ax = plt.subplots(figsize=(8, 6))
-        if "chain_path" in geometry:
-            pts = [(pt["x"], pt["y"]) for pt in geometry["chain_path"]]
-            if len(pts) >= 2:
-                cx, cy = zip(*pts)
-                ax.plot(cx, cy, 'k-', linewidth=2, label='Chain')
-                
-        if "pendant_boundary" in geometry:
-            pts = [(pt["x"], pt["y"]) for pt in geometry["pendant_boundary"]]
-            if len(pts) >= 3:
-                bx, by = zip(*(pts + [pts[0]]))
-                ax.plot(bx, by, 'b-', linewidth=1.5, label='Pendant')
 
-        if "gems" in geometry:
-            for i, gem in enumerate(geometry["gems"]):
-                center = gem.get("center", {"x": 0, "y": 0})
-                ax.plot(center["x"], center["y"], 'rD', markersize=6, label='Gem' if i == 0 else "")
-        
-        ax.set_aspect('equal')
+        if b_pts_cad:
+            xs, ys = zip(*b_pts_cad)
+            ax.plot(list(xs) + [xs[0]], list(ys) + [ys[0]], 'b-', label='Site Boundary', linewidth=2)
+
+        for idx, pipe in enumerate(pipelines):
+            pipe_type = pipe.get("type_code") or pipe.get("type", "UNKNOWN")
+            coords_raw = pipe.get("coordinates") or pipe.get("points", [])
+            if len(coords_raw) >= 2:
+                p_pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+                xs, ys = zip(*p_pts)
+                ax.plot(xs, ys, 'r--', label=f'Pipeline ({pipe_type})' if idx == 0 else None, linewidth=2)
+                
+        for idx, bldg in enumerate(buildings):
+            coords_raw = bldg.get("coordinates") or bldg.get("points", [])
+            if len(coords_raw) >= 3:
+                bldg_pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+                xs, ys = zip(*bldg_pts)
+                ax.plot(list(xs) + [xs[0]], list(ys) + [ys[0]], 'k-', label='Building' if idx == 0 else None, linewidth=1.5)
+
+        for idx, area in enumerate(special_areas):
+            label = area.get("label", "Area")
+            coords_raw = area.get("coordinates") or area.get("points", [])
+            if len(coords_raw) >= 3:
+                pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+                xs, ys = zip(*pts)
+                ax.fill(list(xs) + [xs[0]], list(ys) + [ys[0]], alpha=0.3, label=label if idx == 0 else None)
+
+        for idx, line in enumerate(interior_lines):
+            coords_raw = line.get("coordinates") or line.get("points", [])
+            if len(coords_raw) >= 2:
+                pts = [(pt["x"], pt["y"]) for pt in coords_raw]
+                xs, ys = zip(*pts)
+                ax.plot(xs, ys, color='gray', linestyle=':', linewidth=0.8, label='Interior Lines' if idx == 0 else None)
+
         ax.legend()
-        ax.set_title(f"Site Layout: {site_info.get('name', 'Unnamed')}")
+        ax.set_title(f"Site Layout: {site_info.get('name', 'N/A')}")
+        ax.axis('equal')
         fig.savefig(img_path, dpi=150, bbox_inches='tight')
         plt.close(fig)
     except Exception as e:
         print(f"Viz Error: {e}")
         img_path = None
+    
+    doc.saveas(dxf_path)
+    # Convert DXF -> DWG (uses ODA File Converter if available)
+    dwg_path = _convert_dxf_to_dwg(dxf_path)
 
     # 4. Generate Professional PDF Report
     try:
@@ -234,4 +286,4 @@ def generate_cad(site_id: str, geometry: dict, site_info: dict, violations: list
     except Exception as e:
         print(f"PDF Build Error: {e}")
         
-    return dwg_path, "", pdf_path
+    return dxf_path, dwg_path, pdf_path

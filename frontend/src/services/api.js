@@ -32,7 +32,14 @@ export const sitesApi = {
     });
   },
   submitClarification: (siteId, answers) => api.post(`/sites/${siteId}/clarify`, { answers }),
+  reprocess: (siteId) => api.post(`/sites/${siteId}/reprocess`),
   chat: (siteId, message) => api.post(`/sites/${siteId}/chat`, { message }),
+};
+
+export const regulationsApi = {
+  list: () => api.get('/regulations'),
+  listCategories: () => api.get('/regulations/categories'),
+  get: (id) => api.get(`/regulations/${id}`),
 };
 
 export default api;

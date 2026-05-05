@@ -25,36 +25,45 @@ def run_3d_generation(site_id, geometry_json):
         
         doc = FreeCAD.newDocument(f"Site_{site_id.replace('-', '_')}")
         
-        # 1. Model Chain
-        chain_pts_data = geometry.get("chain_path", [])
-        if len(chain_pts_data) >= 2:
-            pts = [FreeCAD.Vector(p["x"], p["y"], 0) for p in chain_pts_data]
-            chain_wire = Part.makePolygon(pts)
-            thickness = geometry.get("chain_thickness_mm", 2.0)
-            circle = Part.makeCircle(max(0.1, thickness / 2.0), pts[0], FreeCAD.Vector(0, 0, 1))
-            chain_shape = chain_wire.makePipe(circle)
-            obj = doc.addObject("Part::Feature", "Chain")
-            obj.Shape = chain_shape
-            
-        # 2. Model Pendant
-        pendant_pts = geometry.get("pendant_boundary", [])
-        if len(pendant_pts) >= 3:
-            pts = [FreeCAD.Vector(p["x"], p["y"], -1.0) for p in pendant_pts]
-            pts.append(pts[0])
-            wire = Part.makePolygon(pts)
-            face = Part.Face(wire)
-            pendant_base = face.extrude(FreeCAD.Vector(0, 0, 2.0))
-            obj = doc.addObject("Part::Feature", "Pendant")
-            obj.Shape = pendant_base
+        # 1. Model Site Boundary (Flat Pad)
+        boundary_data = geometry.get("boundary") or geometry.get("site_boundary", [])
+        b_pts_raw = boundary_data.get("points", []) if isinstance(boundary_data, dict) else boundary_data
+        if len(b_pts_raw) >= 3:
+            pts = [FreeCAD.Vector(p["x"], p["y"], 0) for p in b_pts_raw]
+            pts.append(pts[0])  # close loop
+            boundary_wire = Part.makePolygon(pts)
+            face = Part.Face(boundary_wire)
+            # Extrude 0.1m just to give it a 3D surface
+            boundary_base = face.extrude(FreeCAD.Vector(0, 0, 0.1))
+            obj = doc.addObject("Part::Feature", "Site_Boundary")
+            obj.Shape = boundary_base
 
-        # 3. Model Gems
-        gems = geometry.get("gems", [])
-        for i, gem in enumerate(gems):
-            center = gem.get("center", {"x": 0, "y": 0})
-            radius = gem.get("radius_mm", 3.0)
-            sphere = Part.makeSphere(radius, FreeCAD.Vector(center["x"], center["y"], 1.0))
-            gem_obj = doc.addObject("Part::Feature", f"Gem_{i}")
-            gem_obj.Shape = sphere
+        # 2. Model Buildings (Taller Pads)
+        buildings = geometry.get("buildings", [])
+        for i, bldg in enumerate(buildings):
+            coords_raw = bldg.get("coordinates") or bldg.get("points", [])
+            if len(coords_raw) >= 3:
+                pts = [FreeCAD.Vector(p["x"], p["y"], 0.1) for p in coords_raw]
+                pts.append(pts[0])
+                wire = Part.makePolygon(pts)
+                face = Part.Face(wire)
+                # Extrude buildings up by 5m (approx 1-2 stories)
+                bldg_shape = face.extrude(FreeCAD.Vector(0, 0, 5.0))
+                obj = doc.addObject("Part::Feature", f"Building_{i+1}")
+                obj.Shape = bldg_shape
+
+        # 3. Model Pipelines (Pipes)
+        pipelines = geometry.get("pipelines", [])
+        for i, pipe in enumerate(pipelines):
+            coords_raw = pipe.get("coordinates") or pipe.get("points", [])
+            if len(coords_raw) >= 2:
+                pts = [FreeCAD.Vector(p["x"], p["y"], -1.0) for p in coords_raw] # pipelines underground
+                pipe_wire = Part.makePolygon(pts)
+                # Sweep a circle to make it a pipe
+                circle = Part.makeCircle(0.25, pts[0], FreeCAD.Vector(0,0,1))
+                pipe_shape = pipe_wire.makePipe(circle)
+                obj = doc.addObject("Part::Feature", f"Pipeline_{i+1}")
+                obj.Shape = pipe_shape
         
         # 3. Export
         output_path = os.path.join(settings.OUTPUT_DIR, f"{site_id}.step")

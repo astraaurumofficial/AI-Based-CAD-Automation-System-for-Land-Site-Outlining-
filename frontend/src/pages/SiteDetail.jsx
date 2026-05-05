@@ -199,7 +199,7 @@ const SiteDetail = () => {
                 </h3>
                 <div className="download-grid">
                   <a href={`http://localhost:8000/outputs/${id}.dwg`} download className="download-item">
-                    <div className="file-icon dxf">DWG</div>
+                    <div className="file-icon dwg">DWG</div>
                     <div className="file-info">
                       <span>{site.name}_blueprint.dwg</span>
                       <small>AutoCAD Drawing File</small>
@@ -272,7 +272,19 @@ const SiteDetail = () => {
                 <div className="error-content">
                   <p>The system encountered a technical issue during processing:</p>
                   <pre className="error-log">{latestJob?.error_message || "Unknown error occurred. Please check server logs."}</pre>
-                  <button className="btn-ghost" onClick={() => fetchSite()}>Retry Check</button>
+                  <button 
+                    className="btn-primary" 
+                    onClick={async () => {
+                      try {
+                        await sitesApi.reprocess(id);
+                        fetchSite();
+                      } catch (err) {
+                        alert("Reprocess failed");
+                      }
+                    }}
+                  >
+                    Re-process with Updated AI
+                  </button>
                 </div>
               </div>
             )}

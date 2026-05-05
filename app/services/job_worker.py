@@ -29,8 +29,9 @@ async def process_site_task(site_id: UUID, user_id: UUID):
                 .where(ProcessingJob.site_id == site_id)
                 .where(ProcessingJob.clarification_answers != None)
                 .order_by(ProcessingJob.created_at.desc())
+                .limit(1)
             )
-            prev_job = prev_job_res.scalar_one_or_none()
+            prev_job = prev_job_res.scalars().first()
             answers = prev_job.clarification_answers if prev_job else None
 
             # Create Job
@@ -152,7 +153,9 @@ async def process_site_task(site_id: UUID, user_id: UUID):
             await db.commit()
             
         except Exception as e:
-            job.status = JobStatus.FAILED
-            job.error_message = str(e)
-            site.status = SiteStatus.FAILED
+            if 'job' in locals() and job:
+                job.status = JobStatus.FAILED
+                job.error_message = str(e)
+            if 'site' in locals() and site:
+                site.status = SiteStatus.FAILED
             await db.commit()

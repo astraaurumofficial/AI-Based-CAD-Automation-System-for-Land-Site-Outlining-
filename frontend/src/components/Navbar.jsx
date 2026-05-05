@@ -9,8 +9,7 @@ const Navbar = ({ user, onLogout }) => {
     <nav className="navbar glass">
       <div className="nav-brand">
         <Link to="/">
-          <div className="logo-small">CAD</div>
-          <span>AutoCAD AI</span>
+          <img src="/logo.jpeg" alt="AstraAurum" className="logo-image-small" />
         </Link>
       </div>
 
@@ -53,11 +52,9 @@ const Navbar = ({ user, onLogout }) => {
           font-weight: 700;
           font-size: 1.1rem;
         }
-        .logo-small {
-          background: var(--primary-color);
-          padding: 4px 8px;
-          border-radius: 6px;
-          font-size: 0.8rem;
+        .logo-image-small {
+          height: 32px;
+          object-fit: contain;
         }
         .nav-links { display: flex; gap: 1.5rem; }
         .nav-links a {

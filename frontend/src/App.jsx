@@ -3,7 +3,12 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import SiteDetail from './pages/SiteDetail';
-import Navbar from './components/Navbar';
+import AllProjects from './pages/AllProjects';
+import CADModels from './pages/CADModels';
+import Regulations from './pages/Regulations';
+import Analytics from './pages/Analytics';
+import Sidebar from './components/Sidebar';
+import TopHeader from './components/TopHeader';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -39,25 +44,30 @@ function App() {
 
   return (
     <Router>
-      <div className="app-container">
-        {user && <Navbar user={user} onLogout={handleLogout} />}
-        <main className="main-content">
-          <Routes>
-            <Route 
-              path="/login" 
-              element={!user ? <Login onLogin={handleLogin} /> : <Navigate to="/" />} 
-            />
-            <Route 
-              path="/" 
-              element={user ? <Dashboard /> : <Navigate to="/login" />} 
-            />
-            <Route 
-              path="/site/:id" 
-              element={user ? <SiteDetail /> : <Navigate to="/login" />} 
-            />
-          </Routes>
-        </main>
-      </div>
+      {user ? (
+        <div className="app-layout">
+          <Sidebar user={user} onLogout={handleLogout} />
+          <div className="main-wrapper">
+            <TopHeader user={user} />
+            <main className="main-content">
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/projects" element={<AllProjects />} />
+                <Route path="/cad-models" element={<CADModels />} />
+                <Route path="/regulations" element={<Regulations />} />
+                <Route path="/analytics" element={<Analytics />} />
+                <Route path="/site/:id" element={<SiteDetail />} />
+                <Route path="*" element={<Navigate to="/" />} />
+              </Routes>
+            </main>
+          </div>
+        </div>
+      ) : (
+        <Routes>
+          <Route path="/login" element={<Login onLogin={handleLogin} />} />
+          <Route path="*" element={<Navigate to="/login" />} />
+        </Routes>
+      )}
     </Router>
   );
 }

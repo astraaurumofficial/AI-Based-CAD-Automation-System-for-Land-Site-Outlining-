@@ -38,6 +38,7 @@ class SiteOut(BaseModel):
     area_sqm: Optional[float]
     land_usage_code: Optional[str]
     sketch_original_filename: Optional[str]
+    sketch_file_path: Optional[str] = None
     status: SiteStatus
     model_config = {"from_attributes": True}
 
@@ -159,6 +160,28 @@ async def upload_sketch(site_id: UUID, background_tasks: BackgroundTasks, file: 
     
     background_tasks.add_task(process_site_task, site.id, current_user.id)
     
+    return site
+
+
+@router.post("/{site_id}/reprocess", response_model=SiteOut)
+async def reprocess_site(
+    site_id: UUID, 
+    background_tasks: BackgroundTasks, 
+    db: AsyncSession = Depends(get_db), 
+    current_user: User = Depends(require_engineer)
+):
+    result = await db.execute(select(Site).where(Site.id == site_id))
+    site = result.scalar_one_or_none()
+    if not site:
+        raise HTTPException(404, "Site not found")
+    if not site.sketch_file_path:
+        raise HTTPException(400, "No sketch file found to process.")
+        
+    site.status = SiteStatus.PENDING
+    await db.commit()
+    await db.refresh(site)
+    
+    background_tasks.add_task(process_site_task, site.id, current_user.id)
     return site
 
 

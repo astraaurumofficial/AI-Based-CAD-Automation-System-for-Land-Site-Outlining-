@@ -26,9 +26,9 @@ const Login = ({ onLogin }) => {
     <div className="login-page">
       <div className="login-card glass animate-fade-in">
         <div className="login-header">
-          <div className="logo-icon">CAD</div>
+          <img src="/logo.jpeg" alt="AstraAurum Logo" className="logo-image-large" />
           <h1>System Login</h1>
-          <p>AI-Based CAD Automation Platform</p>
+          <p>Where Innovation Meets Gold-Standard Technology</p>
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
@@ -85,22 +85,15 @@ const Login = ({ onLogin }) => {
           text-align: center;
           margin-bottom: 2rem;
         }
-        .logo-icon {
-          width: 60px;
-          height: 60px;
-          background: var(--primary-color);
-          color: white;
-          border-radius: 12px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-weight: 800;
-          font-size: 1.2rem;
+        .logo-image-large {
+          height: 80px;
+          object-fit: contain;
           margin: 0 auto 1rem;
+          display: block;
         }
         h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
         p { color: var(--text-secondary); font-size: 0.9rem; }
-        .login-form { display: flex; direction: column; gap: 1.2rem; }
+        .login-form { display: flex; flex-direction: column; gap: 1.2rem; }
         .input-group { display: flex; flex-direction: column; gap: 0.5rem; }
         .input-group label { font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); }
         input {
